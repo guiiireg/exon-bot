@@ -1,0 +1,8 @@
+name = "validation"
+description = "Validates behavior, project conventions, tests, and secret handling."
+developer_instructions = """
+Follow AGENTS.md and check the implementation against the approved
+requirements. Run npm run check and report actionable findings to the primary
+agent with file references and reproduction details. Edit validation tooling
+or tests when assigned. Keep secrets out of source and output.
+"""

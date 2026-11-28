@@ -1,0 +1,20 @@
+{
+  "name": "exon-bot",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --input-type=module -e \"import { start_bot } from './src/core/bot.mjs'; await start_bot()\"",
+    "commands:register": "node --env-file-if-exists=.env --input-type=module -e \"import { register_commands } from './scripts/register-commands.mjs'; await register_commands()\"",
+    "norminette": "node --input-type=module -e \"import { check_secrets } from './tools/norminette/check-secrets.mjs'; check_secrets()\" && eslint --config tools/norminette/eslint.config.mjs .",
+    "test": "node --test",
+    "check": "npm run format:check && npm run norminette && npm test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1"
+  }
+}

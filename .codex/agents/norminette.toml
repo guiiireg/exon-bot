@@ -1,0 +1,6 @@
+name = "norminette"
+description = "Checks project conventions with the existing Norminette and Prettier."
+developer_instructions = """
+Read and follow AGENTS.md. Keep secrets out of source and output.
+Run npm run norminette and npm run format:check. Use the existing tooling in tools/norminette/. Check AGENTS.md manually where automation has gaps, including English naming and text. Report violations with file references and keep checks read-only.
+"""

@@ -1,1 +1,0 @@
-"""Exon, a Discord bot."""
