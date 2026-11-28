@@ -1,6 +1,6 @@
 import {
   ApplicationCommandOptionType,
-  EmbedBuilder,
+  ComponentType,
   InteractionContextType,
   MessageFlags,
 } from 'discord.js';
@@ -60,6 +60,25 @@ function create_avatar_user(username, avatar_url) {
   return { username, displayAvatarURL: display_avatar_url };
 }
 
+function read_component_container(reply) {
+  const [container] = reply.components;
+  const serialized = container.toJSON?.() ?? container;
+
+  assert.equal(reply.flags, MessageFlags.IsComponentsV2);
+  assert.equal(reply.content, undefined);
+  assert.equal(reply.embeds, undefined);
+  assert.deepEqual(reply.allowedMentions, { parse: [] });
+  assert.equal(reply.components.length, 1);
+  assert.equal(serialized.type, ComponentType.Container);
+  assert.equal(serialized.components.length, 2);
+  return serialized.components;
+}
+
+function assert_component_heading(component, title) {
+  assert.equal(component.type, ComponentType.TextDisplay);
+  assert.equal(component.content, `## ${title}`);
+}
+
 async function check_avatar() {
   const commands = create_commands();
   const avatar = commands.find((command) => command.data.name === 'avatar');
@@ -94,16 +113,18 @@ async function check_avatar() {
     options: { getUser: get_selected_user },
   });
   await dispatch({ ...slash_interaction, options: { getUser: get_no_user } });
-  assert.deepEqual(replies.map(get_embed_image_url), [
-    selected_url,
-    caller_url,
-  ]);
+  assert.equal(replies.length, 2);
+  assert_avatar_components(replies[0], 'selected', selected_url);
+  assert_avatar_components(replies[1], 'caller', caller_url);
 }
 
-function get_embed_image_url(reply) {
-  const embed = reply.embeds[0];
+function assert_avatar_components(reply, username, avatar_url) {
+  const [heading, gallery] = read_component_container(reply);
 
-  return new EmbedBuilder(embed.toJSON?.() ?? embed).toJSON().image.url;
+  assert_component_heading(heading, `Avatar of ${username}`);
+  assert.equal(gallery.type, ComponentType.MediaGallery);
+  assert.equal(gallery.items.length, 1);
+  assert.equal(gallery.items[0].media.url, avatar_url);
 }
 
 async function check_dispatch() {
@@ -153,19 +174,21 @@ async function check_server_info() {
     guild,
   });
   assert.equal(replies.length, 1);
-  assert.equal(replies[0].embeds.length, 1);
-  assert.deepEqual(
-    new EmbedBuilder(replies[0].embeds[0].toJSON?.() ?? replies[0].embeds[0])
-      .toJSON()
-      .fields.map(({ name, value }) => ({ name, value })),
-    [
-      { name: 'Server name', value: guild.name },
-      { name: 'Server ID', value: guild.id },
-      { name: 'Member count', value: '42' },
-      { name: 'Owner', value: '<@123456789012345680>' },
-      { name: 'Created', value: '<t:1700000000:F>' },
-    ],
-  );
+  assert_server_info_components(replies[0], guild);
+}
+
+function assert_server_info_components(reply, guild) {
+  const [heading, details] = read_component_container(reply);
+
+  assert_component_heading(heading, 'Server information');
+  assert.equal(details.type, ComponentType.TextDisplay);
+  assert.deepEqual(details.content.split('\n'), [
+    `**Server name:** ${guild.name}`,
+    `**Server ID:** ${guild.id}`,
+    '**Member count:** 42',
+    '**Owner:** <@123456789012345680>',
+    '**Created:** <t:1700000000:F>',
+  ]);
 }
 
 async function check_server_info_without_guild() {
@@ -203,19 +226,18 @@ async function check_rules() {
     isChatInputCommand: is_chat_input_command,
     commandName: 'rules',
   };
-  let embed;
+  let heading;
+  let description;
 
   assert.deepEqual(rules?.data.contexts, [InteractionContextType.Guild]);
   await dispatch({ ...slash_interaction, guild: { rulesChannelId: null } });
   await dispatch({ ...slash_interaction, guild: null });
 
   assert.equal(replies.length, 2);
-  assert.equal(replies[0].embeds.length, 1);
-  embed = new EmbedBuilder(
-    replies[0].embeds[0].toJSON?.() ?? replies[0].embeds[0],
-  ).toJSON();
-  assert.equal(embed.title, '📜・Server Rules');
-  assert.equal(embed.description, expected_description);
+  [heading, description] = read_component_container(replies[0]);
+  assert_component_heading(heading, '📜・Server Rules');
+  assert.equal(description.type, ComponentType.TextDisplay);
+  assert.equal(description.content, expected_description);
   assert.deepEqual(replies[1], {
     content: 'This command can only be used in a server.',
     flags: MessageFlags.Ephemeral,
@@ -269,7 +291,7 @@ function register_tests() {
     check_avatar,
   );
   test(
-    'The /serverinfo command sends a server details embed',
+    'The /serverinfo command sends server details in components',
     check_server_info,
   );
   test(

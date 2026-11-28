@@ -1,21 +1,38 @@
 import {
   ApplicationCommandOptionType,
+  ComponentType,
   InteractionContextType,
   MessageFlags,
+  escapeMarkdown as escape_markdown,
 } from 'discord.js';
 import { readFile as read_file } from 'node:fs/promises';
+
+function create_text_display(content) {
+  return { type: ComponentType.TextDisplay, content };
+}
+
+function create_component_reply(title, body) {
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
+    components: [
+      {
+        type: ComponentType.Container,
+        components: [create_text_display(`## ${title}`), body],
+      },
+    ],
+  };
+}
 
 async function execute_avatar(interaction) {
   const user = interaction.options.getUser('user') ?? interaction.user;
 
-  await interaction.reply({
-    embeds: [
-      {
-        title: `Avatar of ${user.username}`,
-        image: { url: user.displayAvatarURL({ size: 1024 }) },
-      },
-    ],
-  });
+  await interaction.reply(
+    create_component_reply(`Avatar of ${escape_markdown(user.username)}`, {
+      type: ComponentType.MediaGallery,
+      items: [{ media: { url: user.displayAvatarURL({ size: 1024 }) } }],
+    }),
+  );
 }
 
 function create_avatar_command() {
@@ -40,17 +57,17 @@ async function execute_ping(interaction) {
   await interaction.reply({ content: 'Pong!' });
 }
 
-async function read_rules_embed() {
+async function read_rules_reply() {
   const rules = await read_file(
     new URL('../../assets/server-rules.md', import.meta.url),
     'utf8',
   );
   const title_end = rules.indexOf('\n');
 
-  return {
-    title: rules.slice(2, title_end).trimEnd(),
-    description: rules.slice(title_end + 1).trim(),
-  };
+  return create_component_reply(
+    rules.slice(2, title_end).trimEnd(),
+    create_text_display(rules.slice(title_end + 1).trim()),
+  );
 }
 
 async function execute_rules(interaction) {
@@ -64,7 +81,22 @@ async function execute_rules(interaction) {
     return;
   }
 
-  await interaction.reply({ embeds: [await read_rules_embed()] });
+  await interaction.reply(await read_rules_reply());
+}
+
+function create_server_info_reply(guild) {
+  const lines = [
+    `**Server name:** ${escape_markdown(guild.name)}`,
+    `**Server ID:** ${guild.id}`,
+    `**Member count:** ${guild.memberCount}`,
+    `**Owner:** <@${guild.ownerId}>`,
+    `**Created:** <t:${Math.floor(guild.createdTimestamp / 1000)}:F>`,
+  ];
+
+  return create_component_reply(
+    'Server information',
+    create_text_display(lines.join('\n')),
+  );
 }
 
 async function execute_server_info(interaction) {
@@ -78,23 +110,7 @@ async function execute_server_info(interaction) {
     return;
   }
 
-  await interaction.reply({
-    embeds: [
-      {
-        title: 'Server information',
-        fields: [
-          { name: 'Server name', value: guild.name },
-          { name: 'Server ID', value: guild.id },
-          { name: 'Member count', value: String(guild.memberCount) },
-          { name: 'Owner', value: `<@${guild.ownerId}>` },
-          {
-            name: 'Created',
-            value: `<t:${Math.floor(guild.createdTimestamp / 1000)}:F>`,
-          },
-        ],
-      },
-    ],
-  });
+  await interaction.reply(create_server_info_reply(guild));
 }
 
 function format_command(command) {
