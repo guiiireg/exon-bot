@@ -7,4 +7,5 @@ logs/
 *.log
 AGENTS.md
 .prettier*
-package-lock.json
+!/.prettierignore
+!/.prettierrc.json
